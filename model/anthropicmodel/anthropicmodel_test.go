@@ -2129,10 +2129,10 @@ func TestExtendedThinkingAndEffort(t *testing.T) {
 		msgs, _ := lastBody["messages"].([]any)
 		asstBlocks, _ := msgs[1].(map[string]any)["content"].([]any)
 		if len(asstBlocks) != 4 {
-			t.Fatalf("replayed assistant blocks = %d (%+v), want 4 (thinking, redacted_thinking, text, tool_use)", len(asstBlocks), asstBlocks)
+			t.Fatalf("replayed assistant blocks = %d (%+v), want 4 (text, thinking, redacted_thinking, tool_use)", len(asstBlocks), asstBlocks)
 		}
-		if asstBlocks[0].(map[string]any)["type"] != "thinking" || asstBlocks[1].(map[string]any)["type"] != "redacted_thinking" {
-			t.Errorf("thinking blocks were not ordered first on assistant turn: %+v", asstBlocks)
+		if asstBlocks[1].(map[string]any)["type"] != "thinking" || asstBlocks[2].(map[string]any)["type"] != "redacted_thinking" {
+			t.Errorf("thinking blocks did not keep their place on assistant turn: %+v", asstBlocks)
 		}
 	})
 }
@@ -2654,11 +2654,11 @@ func TestPromptCaching(t *testing.T) {
 			// 3. Breakpoint on last non-thinking block in messages (assistant text block, skipping thinking block).
 			msgs, _ := lastBody["messages"].([]any)
 			asstBlocks, _ := msgs[1].(map[string]any)["content"].([]any)
-			// asstBlocks[0] is thinking, asstBlocks[1] is text.
-			if _, hasCC := asstBlocks[0].(map[string]any)["cache_control"]; hasCC {
+			// asstBlocks[0] is text, asstBlocks[1] is thinking.
+			if _, hasCC := asstBlocks[1].(map[string]any)["cache_control"]; hasCC {
 				t.Errorf("thinking block must never carry cache_control")
 			}
-			textCC, _ := asstBlocks[1].(map[string]any)["cache_control"].(map[string]any)
+			textCC, _ := asstBlocks[0].(map[string]any)["cache_control"].(map[string]any)
 			if textCC["type"] != "ephemeral" || textCC["ttl"] != wantTTL {
 				t.Errorf("last non-thinking message block cache_control = %+v, want ephemeral/%s", textCC, wantTTL)
 			}

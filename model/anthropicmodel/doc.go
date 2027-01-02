@@ -233,11 +233,12 @@
 // empty text records its block type in the part's `PartMetadata`, because the
 // part alone cannot be told apart from a `redacted_thinking` block; it
 // replays as `thinking`, not `redacted_thinking`. When replaying assistant
-// history, signed `thinking` and `redacted_thinking` blocks are placed at the
-// start of the assistant message as Claude requires, while unsigned thought
-// parts and content-free foreign signatures are stripped. When adjacent
-// assistant turns are merged, the result keeps the thinking blocks from the
-// most recent turn that supplied them, even if a later turn only calls a tool.
+// history, signed `thinking` and `redacted_thinking` blocks keep their place
+// among the other blocks, because Claude can reject a reply whose thinking was
+// moved. Unsigned thought parts and content-free foreign signatures are
+// stripped. When adjacent assistant turns are merged, the result keeps the
+// thinking blocks from the most recent turn that supplied them, even if a later
+// turn only calls a tool. Thinking that opens that turn opens the merged message.
 //
 // # Prompt Caching and Token Usage Metadata
 //

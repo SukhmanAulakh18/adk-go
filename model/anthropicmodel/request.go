@@ -206,24 +206,19 @@ func (m *anthropicModel) buildMessages(
 			continue
 		}
 
-		if role == anthropic.MessageParamRoleAssistant {
-			blocks = orderAssistantBlocks(blocks)
-		}
-
 		// Coalesce adjacent messages with the same role so conversation turns
 		// strictly alternate between user and assistant.
 		if len(messages) > 0 && messages[len(messages)-1].Role == role {
-			prev := messages[len(messages)-1].Content
-			if role == anthropic.MessageParamRoleAssistant && isThinkingBlock(blocks[0]) {
-				// The blocks are ordered above. Only replace earlier thinking
-				// when the new turn supplies thinking of its own.
-				prev = slices.DeleteFunc(prev, isThinkingBlock)
+			last := &messages[len(messages)-1]
+			if slices.ContainsFunc(blocks, isThinkingBlock) {
+				// Claude can reject thinking from two replies in one message,
+				// so only the newest is kept. Thinking that opens the new turn
+				// also opens the merged one, which manual thinking requires.
+				n := leadingThinking(blocks)
+				last.Content = slices.Concat(blocks[:n], slices.DeleteFunc(last.Content, isThinkingBlock), blocks[n:])
+			} else {
+				last.Content = append(last.Content, blocks...)
 			}
-			merged := append(prev, blocks...)
-			if role == anthropic.MessageParamRoleAssistant {
-				merged = orderAssistantBlocks(merged)
-			}
-			messages[len(messages)-1].Content = merged
 		} else {
 			messages = append(messages, anthropic.MessageParam{
 				Role:    role,
@@ -256,25 +251,14 @@ func isThinkingBlock(b anthropic.ContentBlockParamUnion) bool {
 	return b.OfThinking != nil || b.OfRedactedThinking != nil
 }
 
-// orderAssistantBlocks places thinking and redacted_thinking blocks before
-// text and tool_use blocks on assistant turns, as required by Claude.
-func orderAssistantBlocks(blocks []anthropic.ContentBlockParamUnion) []anthropic.ContentBlockParamUnion {
-	var thinkingBlocks []anthropic.ContentBlockParamUnion
-	var otherBlocks []anthropic.ContentBlockParamUnion
-	for _, b := range blocks {
-		if isThinkingBlock(b) {
-			thinkingBlocks = append(thinkingBlocks, b)
-		} else {
-			otherBlocks = append(otherBlocks, b)
+// leadingThinking returns how many thinking blocks come before any other block.
+func leadingThinking(blocks []anthropic.ContentBlockParamUnion) int {
+	for i, b := range blocks {
+		if !isThinkingBlock(b) {
+			return i
 		}
 	}
-	if len(thinkingBlocks) == 0 || len(otherBlocks) == 0 {
-		return blocks
-	}
-	out := make([]anthropic.ContentBlockParamUnion, 0, len(blocks))
-	out = append(out, thinkingBlocks...)
-	out = append(out, otherBlocks...)
-	return out
+	return len(blocks)
 }
 
 func (m *anthropicModel) convertContentParts(
